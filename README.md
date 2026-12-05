@@ -1,11 +1,14 @@
-# Interactive Personal Budget Manager — Release 1
+# Personal Budget Manager — Release 2 (pandas)
 
-A small, dependency-free Python CLI that records income and expenses, reports balances by currency, and imports/exports CSV. Built for **Session 10, Practice 1: Interactive Personal Budget Manager**.
+A Python command-line budget manager. **Release 1** (Practice 1) records income and expenses through an interactive menu. **Release 2** (Practice 2) adds a pandas analysis: it reads a transaction CSV, reports invalid rows, calculates per-currency summaries and exports reports to CSV.
+
+> Reviewed version: commit `TODO-fill-in-after-final-commit` (run `git rev-parse --short HEAD`).
 
 ## Requirements and setup
 
-- Python **3.9+**; no third-party packages. On macOS/Linux the command may be `python3` instead of `python`.
+- Python **3.9+** for the Release 1 menu; Release 2 also needs **pandas 2.0 or newer** (tested with pandas 2.2.3 and 3.0.5). On macOS/Linux the command may be `python3` instead of `python`.
 - Clone or download this repository; open a terminal in the repository root.
+- Install pandas: `python -m pip install -r requirements.txt`
 - Set the source path so Python can find the package:
 
 ```bash
@@ -15,7 +18,96 @@ export PYTHONPATH=src
 $env:PYTHONPATH = "src"
 ```
 
-## Run
+## Release 2 — pandas analysis commands
+
+All commands run from the repository root after setting `PYTHONPATH` (see above).
+
+| Task | Command |
+|---|---|
+| Analyse a supplied file | `python -m budget_manager analyze data/transactions_2026.csv` |
+| Filter by year-month | `python -m budget_manager analyze data/transactions_2026.csv --month 2026-10` |
+| Filter by category | `python -m budget_manager analyze data/transactions_2026.csv --category food` |
+| Filter by both | `python -m budget_manager analyze data/transactions_2026.csv --month 2026-10 --category food` |
+| Export the reports | `python -m budget_manager export data/transactions_2026.csv --out-dir exports` |
+| Export a filtered view | `python -m budget_manager export data/transactions_2026.csv --month 2026-11 --out-dir exports/2026-11` |
+| Only check data quality | `python -m budget_manager check data/invalid_cases.csv` |
+
+`python -m budget_manager` with **no command** still opens the Release 1 interactive menu.
+
+**Exit codes:** `0` success · `1` the file cannot be analysed (missing file, missing columns, empty dataset, no valid rows, bad filter value) · `2` `check` found invalid rows.
+
+### What `analyze` prints
+
+1. **Data quality:** rows read, valid, invalid, and for each invalid row its CSV line number, id and reason.
+2. **Overview** per currency: number of transactions, total income, total expenses, balance.
+3. **Monthly summary** per currency and year-month (`2026-09`, …): transactions, income, expenses, balance.
+4. **Expense ranking** per currency, highest first, with `share_pct` = category expenses ÷ **total expenses of the same currency in the same selection** × 100. If that total is 0, the share is shown as **N/A**.
+
+With `--month` / `--category`, the matching transactions are listed first and every report uses only those rows. Different currencies are never added together.
+
+### Example
+
+```text
+$ python -m budget_manager analyze data/transactions_2026.csv --month 2026-11
+Rows read: 24 | valid: 24 | invalid: 0
+Filter: month=2026-11, category=all -> 7 transaction(s)
+...
+== Overview (per currency) ==
+currency  transactions  income  expenses  balance
+     EUR             6 2100.00    938.90  1161.10
+     USD             1  300.00      0.00   300.00
+...
+== Expense ranking and share (denominator: total expenses of that currency in the selection) ==
+currency      category  rank  total_expense  currency_total_expense  share_pct
+     EUR       housing     1         750.00                  938.90      79.88
+     EUR          food     2         135.90                  938.90      14.47
+     EUR     transport     3          35.00                  938.90       3.73
+     EUR entertainment     4          18.00                  938.90       1.92
+     USD (no expenses)     1           0.00                    0.00        N/A
+```
+
+```text
+$ python -m budget_manager check data/invalid_cases.csv
+Rows read: 15 | valid: 2 | invalid: 13
+Invalid rows are excluded from every calculation (the file is not changed):
+  line 4 (id T103): duplicate id (all copies excluded)
+  line 5 (id T103): duplicate id (all copies excluded)
+  line 6 (id T104): date must be a real date in YYYY-MM-DD format
+  line 7 (id T105): amount is not a number
+  ...
+```
+
+### Exported files
+
+`export` writes to `--out-dir` (default `exports/`) and never to the input file (it refuses if the paths match):
+
+- `monthly_summary.csv` — `currency, month, transactions, income, expenses, balance`
+- `category_ranking.csv` — `currency, category, rank, total_expense, currency_total_expense, share_pct` (`N/A` when the denominator is 0)
+- `invalid_rows.csv` — only if there are invalid rows: `line, id, date, kind, category, amount, currency, reason`
+
+Each file is written to a temporary file first and then renamed, so an interrupted export never leaves a half-written report. Example outputs are committed in `exports/` (from `transactions_2026.csv`) and `exports/invalid_cases_example/` (from `invalid_cases.csv`).
+
+### Data files
+
+- `data/transactions_2026.csv` — 24 valid transactions, September–November 2026, income and expenses, 6 categories, EUR and USD.
+- `data/invalid_cases.csv` — 2 valid rows and 13 invalid ones: duplicate ID (`T103` twice), impossible date (`2026-02-30`), wrong date format, missing date, non-numeric amount (`abc`), negative, zero and infinite amounts, unknown category, unsupported currency, unknown kind, malformed ID.
+- Release 1 files (`sample_transactions.csv`, `invalid_*.csv`) are kept for the Release 1 tests.
+
+### Validation rules (Release 2)
+
+The same rules as Release 1 (`validation.py` constants are reused): ID `T` + at least 3 digits; date a real calendar date written `YYYY-MM-DD`; kind `income`/`expense`; category one of `entertainment, food, housing, other, salary, transport`; amount a number, finite and greater than 0; currency `EUR`/`USD`. Values are checked exactly as written: e.g. ` food` with a space or `2026-9-4` is reported, not silently corrected.
+
+**Duplicate IDs:** if an ID appears more than once, **every** copy is reported as invalid and excluded, because the program cannot know which one is correct (see `DESIGN.md`).
+
+## Interpretation of the sample data
+
+*(Data: `data/transactions_2026.csv`, all 24 transactions; figures from `exports/`.)*
+
+1. **Housing dominates spending.** Housing is 2,250.00 EUR of 2,920.80 EUR total EUR expenses, a **77.03 %** share; the next category, food, is only 12.24 % (357.40 EUR).
+2. **About half of EUR income was kept.** EUR income was 6,100.00 and expenses 2,920.80, a balance of **3,179.20 EUR** (≈ 52 % of income). October had the highest EUR spending (1,061.50) because of a one-off 120.00 EUR "other" expense.
+3. **Limitation:** the data is a small, made-up sample covering only three months, and EUR and USD cannot be combined into a single balance because the file has no exchange rates. The USD figures rest on just 5 transactions, so no trend can be drawn from them.
+
+## Release 1 — interactive menu
 
 ```bash
 python -m budget_manager
@@ -46,7 +138,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 On Windows PowerShell after setting `PYTHONPATH`, use `python -m unittest discover -s tests -v`.
 
-The tests cover normal add/report behavior, negative and zero amounts, duplicate IDs, missing fields, invalid dates, unsupported values, non-finite numbers, separate currencies, CSV round-trip, invalid import with row numbers, every file in `data/` (valid and invalid), and a missing file.
+31 tests in total. `tests/test_analysis.py` (Release 2, 20 tests) checks a normal summary with exact expected totals (worked out by hand, without pandas), filters, boundary cases (zero expenses → N/A, smallest amount 0.01, same month in different years), invalid data (each bad row and its reason, the original file unchanged, missing file/columns, empty dataset), export + read-back, and the command-line interface. `tests/test_budget_manager.py` (Release 1) covers normal add/report behavior, negative and zero amounts, duplicate IDs, missing fields, invalid dates, unsupported values, non-finite numbers, separate currencies, CSV round-trip, invalid import with row numbers, every file in `data/` (valid and invalid), and a missing file.
 
 ## Data contract and input rules
 
@@ -101,15 +193,23 @@ Each rule below is checked by the tests or by a sample file in `data/`.
 - `services.py`: add, filter, and summarize records without I/O.
 - `storage.py`: CSV save/load and import validation.
 - `cli.py`: prompts, output and user-facing errors.
+- `data_quality.py` (R2): loads the CSV with pandas, checks the six columns, flags invalid rows with reasons.
+- `analysis.py` (R2): filter, overview, monthly summary and category ranking with pandas (no printing).
+- `export.py` (R2): safe CSV export (temporary file + rename, never over the input file).
+- `analysis_cli.py` (R2): the `analyze`, `export` and `check` commands and their messages.
 
-## Known limitations / Release 2 ideas
+## Known limitations
 
 - The CLI saves/loads a default `transactions.csv` in the working directory; unsaved changes are lost upon exit.
 - CSV save overwrites the destination file; always load before replacing stored data. Saving an empty list over an existing file asks for confirmation first.
 - Only EUR and USD are accepted; totals are separated by currency, with no exchange rate conversion.
 - Monetary totals use floating-point arithmetic, sufficient for this introductory exercise but not ideal for financial accounting; a future release should use `Decimal`.
 - No undo, editing, budget limits, authentication, or multi-user support (outside Release 1).
-- A failed file write may leave a partially written destination; atomic saving could be added in Release 2.
+- Release 1's menu save still writes the file directly (Release 2 exports use a temporary file + rename).
+- Release 2: amounts are floats, rounded to 2 decimals for display and export; `Decimal` would be more exact.
+- Release 2: the category list and currencies are fixed in code; a new category requires a code change.
+- Release 2: only one month and/or one category can be selected per command (no date ranges).
+- Release 2: a row with more fields than the header makes the whole file unreadable (reported as a malformed CSV) instead of flagging just that row.
 
 ## Reflection (exit ticket)
 
