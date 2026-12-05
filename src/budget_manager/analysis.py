@@ -77,7 +77,9 @@ def category_ranking(valid: pd.DataFrame) -> pd.DataFrame:
 
     denominator = table.groupby("currency")["total_expense"].transform("sum")
     table["currency_total_expense"] = denominator
-    # where(denominator > 0) turns 0 into NaN, so 0/0 becomes NaN (shown as N/A).
+    # Explicit guard: a 0 denominator becomes NaN, so the share is NaN (shown as N/A).
+    # (pandas would also give NaN for 0.0/0.0 instead of raising ZeroDivisionError,
+    # but writing the rule out makes the intent visible.)
     table["share_pct"] = 100 * table["total_expense"] / denominator.where(denominator > 0)
     table = table.sort_values(["currency", "total_expense"], ascending=[True, False])
     table.insert(2, "rank", table.groupby("currency").cumcount() + 1)
