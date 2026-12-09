@@ -138,7 +138,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 On Windows PowerShell after setting `PYTHONPATH`, use `python -m unittest discover -s tests -v`.
 
-31 tests in total. `tests/test_analysis.py` (Release 2, 20 tests) checks a normal summary with exact expected totals (worked out by hand, without pandas), filters, boundary cases (zero expenses → N/A, smallest amount 0.01, same month in different years), invalid data (each bad row and its reason, the original file unchanged, missing file/columns, empty dataset), export + read-back, and the command-line interface. `tests/test_budget_manager.py` (Release 1) covers normal add/report behavior, negative and zero amounts, duplicate IDs, missing fields, invalid dates, unsupported values, non-finite numbers, separate currencies, CSV round-trip, invalid import with row numbers, every file in `data/` (valid and invalid), and a missing file.
+32 tests in total. `tests/test_analysis.py` (Release 2, 21 tests) checks a normal summary with exact expected totals (worked out by hand, without pandas), filters, boundary cases (zero expenses → N/A, smallest amount 0.01, same month in different years), invalid data (each bad row and its reason, the original file unchanged, missing file/columns, empty dataset), export + read-back, and the command-line interface. `tests/test_budget_manager.py` (Release 1) covers normal add/report behavior, negative and zero amounts, duplicate IDs, missing fields, invalid dates, unsupported values, non-finite numbers, separate currencies, CSV round-trip, invalid import with row numbers, every file in `data/` (valid and invalid), and a missing file.
 
 ## Data contract and input rules
 
