@@ -126,6 +126,13 @@ class InvalidDataTests(unittest.TestCase):
         _, invalid = split_valid_invalid(raw)
         self.assertEqual(invalid["reason"].iloc[0].count(";"), 3)  # id, date, amount, currency
 
+    def test_amount_with_spaces_is_reported(self):
+        raw = pd.DataFrame([{"id": "T001", "date": "2026-01-01", "kind": "expense",
+                             "category": "food", "amount": " 25", "currency": "EUR"}])
+        valid, invalid = split_valid_invalid(raw)
+        self.assertTrue(valid.empty)
+        self.assertEqual(invalid["reason"].iloc[0], "amount has spaces around the number")
+
     def test_original_file_is_never_modified(self):
         before = hashlib.sha256(INVALID.read_bytes()).hexdigest()
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):

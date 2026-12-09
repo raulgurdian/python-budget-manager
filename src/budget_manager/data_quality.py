@@ -63,6 +63,7 @@ def find_problems(raw: pd.DataFrame) -> pd.Series:
         f"category must be one of {', '.join(sorted(CATEGORIES))}": ~raw["category"].isin(CATEGORIES),
         "amount is missing": raw["amount"].isna(),
         "amount is not a number": raw["amount"].notna() & amounts.isna(),
+        "amount has spaces around the number": raw["amount"].notna() & (raw["amount"] != raw["amount"].str.strip()),
         "amount must be greater than 0 and finite": amounts.notna() & ~(
             np.isfinite(amounts) & (amounts > 0)),
         f"currency must be one of {', '.join(sorted(CURRENCIES))}": ~raw["currency"].isin(CURRENCIES),
