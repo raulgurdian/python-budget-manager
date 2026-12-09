@@ -2,7 +2,7 @@
 
 A Python command-line budget manager. **Release 1** (Practice 1) records income and expenses through an interactive menu. **Release 2** (Practice 2) adds a pandas analysis: it reads a transaction CSV, reports invalid rows, calculates per-currency summaries and exports reports to CSV.
 
-> Reviewed version: commit `TODO-fill-in-after-final-commit` (run `git rev-parse --short HEAD`).
+> Reviewed version: commit `fd4ac6e`.
 
 ## Requirements and setup
 
